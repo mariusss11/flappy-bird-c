@@ -48,6 +48,18 @@ For a headless check after building the image, run:
 docker --context default compose run --rm --no-deps piper check
 ```
 
+### Use the published image
+
+With read access to the [GitHub package](https://github.com/mariusss11/flappy-bird-c/pkgs/container/flappy-bird-c), you can download the Linux amd64 image and play without building the source. For a private package, sign in to `ghcr.io` with your GitHub username and a classic personal access token with `read:packages` as the password.
+
+```sh
+docker --context default pull ghcr.io/mariusss11/flappy-bird-c:latest
+docker --context default run --rm --init -p 127.0.0.1:6080:6080 \
+  -v flappy-bird_scores:/data ghcr.io/mariusss11/flappy-bird-c:latest
+```
+
+Open the same browser link above. If the Compose version is running, quit it first to free port 6080. To publish another version, open **Actions → Publish game image → Run workflow** on `main`. A successful run publishes both `latest` and a tag containing the full Git commit SHA.
+
 ## Rules and implementation
 
 | Scores | Level | Pipe speed (pixels/second) |
