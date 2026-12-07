@@ -27,20 +27,28 @@ int record_load(const char *path)
     return valid ? score : 0;
 }
 
-bool record_save(const char *path, int score)
+bool atomic_write(const char *path, const void *data, size_t size)
 {
     char temp[4096];
     int length = snprintf(temp, sizeof temp, "%s.tmp.XXXXXX", path);
     if (length < 0 || (size_t)length >= sizeof temp) return false;
     int fd = mkstemp(temp);
     if (fd < 0) return false;
-    FILE *file = fdopen(fd, "w");
+    FILE *file = fdopen(fd, "wb");
     bool ok = false;
     if (file) {
-        ok = fprintf(file, "%d\n", score) > 0;
+        ok = fwrite(data, 1, size, file) == size && fflush(file) == 0 && fsync(fd) == 0;
         if (fclose(file) != 0) ok = false;
     } else close(fd);
     if (ok && rename(temp, path) == 0) return true;
     unlink(temp);
     return false;
+}
+
+
+bool record_save(const char *path, int score)
+{
+    char text[32];
+    int length = snprintf(text, sizeof text, "%d\n", score);
+    return length > 0 && (size_t)length < sizeof text && atomic_write(path, text, (size_t)length);
 }

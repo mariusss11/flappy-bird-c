@@ -56,7 +56,7 @@ static void bird_at(int x, int y, int r)
     DrawRectangle(x + r / 2, y + 1, r / 2, r / 4, INK);
 }
 
-void view_draw(const Game *game)
+void view_draw(const Game *game, bool has_save, const char *notice)
 {
     char stats[96];
     BeginDrawing();
@@ -64,40 +64,77 @@ void view_draw(const Game *game)
     landscape();
     for (size_t i = 0; i < game->pipes.count; ++i) {
         const PipePair *p = &game->pipes.items[i];
-        pipe_part((int)round(p->x), 0, p->gap_top, true);
-        pipe_part((int)round(p->x), p->gap_top + GAP, HEIGHT - p->gap_top - GAP, false);
+        int top = pipe_top(p), coin_y = pipe_coin_y(p);
+        pipe_part((int)round(p->x), 0, top, true);
+        pipe_part((int)round(p->x), top + p->gap_height,
+                  HEIGHT - top - p->gap_height, false);
+        if (p->motion_tick >= 0) {
+            int x = (int)round(p->x) + PIPE_WIDTH / 2;
+            DrawTriangle((Vector2){x,top - 14}, (Vector2){x - 6,top - 5}, (Vector2){x + 6,top - 5}, FEATHER);
+        }
+        if (!p->coin_taken) {
+            int x = (int)round(p->x) + PIPE_WIDTH / 2;
+            DrawCircle(x, coin_y, COIN_RADIUS, INK);
+            DrawCircle(x, coin_y, COIN_RADIUS - 2, FEATHER);
+            DrawRectangle(x - 1, coin_y - 3, 2, 6, PAPER);
+        }
     }
     bird_at((int)game->bird.center.x, (int)round(game->bird.center.y), BIRD_RADIUS);
-    DrawRectangle(16, 16, 238, 32, INK);
-    snprintf(stats, sizeof stats, "SCORE %d    BEST %d", game->score, game->best);
-    DrawText(stats, 27, 24, MeasureText(stats, 16) > 210 ? 10 : 16, PAPER);
-    snprintf(stats, sizeof stats, "LV %d  |  P  PAUSE", game_level(game) + 1);
-    DrawRectangle(WIDTH - 171, 16, 155, 32, INK);
-    DrawText(stats, WIDTH - 161, 25, 15, PAPER);
+    if (game->shield || game->grace_ticks)
+        DrawCircleLines((int)game->bird.center.x, (int)round(game->bird.center.y),
+                        BIRD_RADIUS + 5, game->shield ? INK : PAPER);
+    const char *mode = game->day ? "DAILY" : game->mode == EXPERT ? "EXPERT" : "CLASSIC";
+    DrawRectangle(16, 16, 558, 51, INK);
+    snprintf(stats, sizeof stats, "SCORE %d    %s %d    COINS %d",
+             game->score, game->day ? "DAILY BEST" : "BEST",
+             game->day ? game->daily_best : game->best, game->coins);
+    DrawText(stats, 28, 23, MeasureText(stats, 16) > 534 ? 12 : 16, PAPER);
+    snprintf(stats, sizeof stats, "STREAK %d/3     %s", game->streak,
+             game->shield ? "SHIELD ARMED" : game->grace_ticks ? "SHIELD RECOVERY" : "B  Shield (2 coins)");
+    DrawText(stats, 28, 46, 14, FEATHER);
+    snprintf(stats, sizeof stats, "%s   LV %d    /    P  PAUSE", mode, game_level(game) + 1);
+    DrawRectangle(WIDTH - 263, 16, 247, 32, INK);
+    DrawText(stats, WIDTH - 250, 25, 15, PAPER);
 
     if (game->phase != PLAYING) {
         bool ready = game->phase == READY, paused = game->phase == PAUSED;
-        DrawRectangle(280, 137, 408, 280, Fade(INK, .32f));
-        DrawRectangle(276, 131, 408, 280, INK);
-        DrawRectangle(280, 135, 400, 272, PAPER);
-        DrawRectangle(300, 153, 360, 2, JADE);
-        bird_at(WIDTH / 2, 186, 21);
-        centered(ready ? "PIPER" : paused ? "PAUSED" : "FLIGHT OVER", 220, 46, INK);
-        if (ready) centered("Flap through the pipe gaps.", 278, 19, INK);
-        else if (paused) {
-            snprintf(stats, sizeof stats, "Score %d    /    Level %d", game->score, game_level(game) + 1);
-            centered(stats, 278, 19, INK);
-        }
+        DrawRectangle(218, 103, 532, 372, Fade(INK, .32f));
+        DrawRectangle(214, 97, 532, 372, INK);
+        DrawRectangle(218, 101, 524, 364, PAPER);
+        DrawRectangle(242, 120, 476, 2, JADE);
+        bird_at(WIDTH / 2, 148, 16);
+        centered(ready ? "PIPER" : paused ? "PAUSED" : "FLIGHT OVER", 173, 42, INK);
+        if (game->day)
+            snprintf(stats, sizeof stats, "DAILY EXPERT   %04d-%02d-%02d   /   Best %d",
+                     game->day / 10000, game->day / 100 % 100, game->day % 100, game->daily_best);
+        else snprintf(stats, sizeof stats, "%s   /   Level %d", mode, game_level(game) + 1);
+        centered(stats, 229, 17, JADE);
+        if (ready) centered("M  Change mode      D  Daily challenge", 264, 18, INK);
         else {
-            snprintf(stats, sizeof stats, "Score %d    /    Best %d", game->score, game->best);
-            centered(stats, 278, 19, INK);
+            snprintf(stats, sizeof stats, "Score %d    /    Coins %d", game->score, game->coins);
+            centered(stats, 264, MeasureText(stats, 20) > 486 ? 16 : 20, INK);
         }
-        DrawRectangle(324, 321, 312, 45, INK);
-        centered(ready ? "SPACE   Take off" : paused ? "P   Resume" : "SPACE   Restart",
-                 334, 20, PAPER);
-        centered(game->restart_failed ? "Memory unavailable. Press Space to retry." :
+        const char *button = "SPACE   Take off";
+        bool available = true;
+        if (paused) button = "P   Resume";
+        else if (!ready) {
+            available = !game->continued || game->coins >= CONTINUE_COST;
+            if (!game->continued) button = "C   Continue free";
+            else {
+                snprintf(stats, sizeof stats, available ? "C   Continue for %d coins"
+                                                        : "Continue needs %d coins", CONTINUE_COST);
+                button = stats;
+            }
+        }
+        DrawRectangle(304, 306, 352, 45, available ? INK : JADE);
+        centered(button, 319, 20, PAPER);
+        if (ready && has_save) centered("L   Resume saved flight", 371, 19, INK);
+        else if (paused) centered(has_save ? "S   Replace saved flight and quit" : "S   Save flight and quit", 371, 19, INK);
+        else if (!ready) centered("R   New flight from zero", 371, 19, INK);
+        else centered("Space to flap   /   P to pause", 371, 16, INK);
+        centered(notice ? notice : game->restart_failed ? "Memory unavailable. Press R to retry." :
                  game->save_failed ? "Best score saved in memory only." :
-                 ready ? "Space to flap   /   P to pause" : "Esc to quit", 381, 15, JADE);
+                 ready ? "Three coins in a row earn a bonus coin." : "Esc to quit", 423, 15, JADE);
     }
     EndDrawing();
 }
