@@ -30,6 +30,24 @@ The first build downloads the official raylib 5.5 Linux archive, checks its SHA-
 
 The program keeps the record in `best-score.txt` in the working directory. Missing, negative, overflowing or malformed scores load as zero. A successful save replaces the old file by renaming a completed temporary file. If writing fails, the game retains the record in memory and retries on restart or exit.
 
+## Play with Docker
+
+On this Linux machine, the native engine is available as the `default` Docker context. From the repository root, run:
+
+```sh
+docker --context default compose up --build
+```
+
+Open [Piper in your browser](http://127.0.0.1:6080/vnc.html?autoconnect=true&resize=scale), click inside the game to focus it, and press Space. The container runs the C/raylib executable on a virtual display. The browser forwards your key presses and displays the game. The first build downloads Debian packages and the checksum-verified x86-64 raylib library.
+
+Press Esc inside the game to quit and save your score. The Compose volume `scores` keeps `/data/best-score.txt` between container runs. To play again, run `docker --context default compose up`. To remove the stopped container and retain the score, run `docker --context default compose down`.
+
+For a headless check after building the image, run:
+
+```sh
+docker --context default compose run --rm --no-deps piper check
+```
+
 ## Rules and implementation
 
 | Scores | Level | Pipe speed (pixels/second) |

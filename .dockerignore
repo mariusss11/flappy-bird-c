@@ -1,0 +1,8 @@
+**
+!Makefile
+!src/
+!src/**
+!tests/
+!tests/**
+!docker/
+!docker/play.sh
