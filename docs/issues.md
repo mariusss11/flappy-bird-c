@@ -4,6 +4,6 @@ The solo project tracks issues in the repository so the plan and its changes tra
 
 | ID | Task | Acceptance check | Status |
 |---|---|---|---|
-| GAME-1 | Flight model and recycled pipe pool | Fixed steps, edge-triggered flaps, four collision cases, score gates and bounded difficulty | Open |
-| GAME-2 | Desktop controls, screens and saved record | Ready, play, pause, game over, restart and recoverable score-file errors | Open |
-| GAME-3 | Verification and handover | Reproducible build, checklist, sanitizer report, demo and solo ownership | Open |
+| GAME-1 | Flight model and recycled pipe pool | Fixed steps, edge-triggered flaps, four collision cases, score gates and bounded difficulty | Closed |
+| GAME-2 | Desktop controls, screens and saved record | Ready, play, pause, game over, restart and recoverable score-file errors | Closed |
+| GAME-3 | Verification and handover | Reproducible build, checklist, sanitizer report, demo and solo ownership | Closed |
