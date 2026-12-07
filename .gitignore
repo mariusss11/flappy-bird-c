@@ -1,0 +1,4 @@
+.deps/
+build/
+best-score.txt
+best-score.txt.tmp.*

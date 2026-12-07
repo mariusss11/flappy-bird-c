@@ -1,0 +1,9 @@
+# Project issues
+
+The solo project tracks issues in the repository so the plan and its changes travel with an archive of the Git history.
+
+| ID | Task | Acceptance check | Status |
+|---|---|---|---|
+| GAME-1 | Flight model and recycled pipe pool | Fixed steps, edge-triggered flaps, four collision cases, score gates and bounded difficulty | Open |
+| GAME-2 | Desktop controls, screens and saved record | Ready, play, pause, game over, restart and recoverable score-file errors | Open |
+| GAME-3 | Verification and handover | Reproducible build, checklist, sanitizer report, demo and solo ownership | Open |
