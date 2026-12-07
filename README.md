@@ -2,6 +2,8 @@
 
 A desktop obstacle game written in C11 with raylib. Tap Space to guide a bird through moving pipe gaps. Each pair earns one point when the entire bird clears it. Touching either pipe, the floor or the ceiling ends the flight.
 
+[How to run Piper](RUN.md)
+
 ## Build and play
 
 Supported desktop target: x86-64 Linux with X11 or XWayland and an OpenGL-capable graphics driver. On Ubuntu or Debian, install the build tools and desktop libraries:
