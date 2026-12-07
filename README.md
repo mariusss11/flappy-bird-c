@@ -1,0 +1,89 @@
+# Piper
+
+A desktop obstacle game written in C11 with raylib. Tap Space to guide a bird through moving pipe gaps. Each pair earns one point when the entire bird clears it. Touching either pipe, the floor or the ceiling ends the flight.
+
+## Build and play
+
+Supported desktop target: x86-64 Linux with X11 or XWayland and an OpenGL-capable graphics driver. On Ubuntu or Debian, install the build tools and desktop libraries:
+
+```sh
+sudo apt-get update
+sudo apt-get install build-essential curl ca-certificates libx11-dev libgl1 libxrandr2 libxinerama1 libxcursor1 libxi6
+```
+
+From the repository root, run:
+
+```sh
+make
+./build/piper
+```
+
+The first build downloads the official raylib 5.5 Linux archive, checks its SHA-256 digest and links its static library. Later builds work offline with the extracted dependency. All scenery, pipes, text and the bird are drawn with raylib primitives and its built-in font.
+
+| Control | Effect |
+|---|---|
+| Space on the ready screen | Start with a flap |
+| Space during flight | Flap once per press |
+| P | Pause or resume |
+| Space after game over | Return to Ready with a fresh bird and pipe pool |
+| Esc or window close | Save a new record and quit |
+
+The program keeps the record in `best-score.txt` in the working directory. Missing, negative, overflowing or malformed scores load as zero. A successful save replaces the old file by renaming a completed temporary file. If writing fails, the game retains the record in memory and retries on restart or exit.
+
+## Rules and implementation
+
+| Scores | Level | Pipe speed (pixels/second) |
+|---|---:|---:|
+| 0–4 | 1 | 180 |
+| 5–9 | 2 | 200 |
+| 10–14 | 3 | 220 |
+| 15–19 | 4 | 240 |
+| 20 and up | 5 | 260 |
+
+Every gap is 152 pixels tall. Its top varies from 96 to 292 pixels on the 540-pixel field. The maximum speed still leaves about 1.15 seconds between successive pipe fronts. A flap sets upward velocity to 315 pixels/second. Gravity adds 1,000 pixels/second² downwards and falling speed caps at 430 pixels/second.
+
+- **Game** owns the bird, pipe pool, phase, scores, time accumulator and pending actions. Functions receive a pointer to this heap-allocated state. Restart constructs the replacement before releasing the old state so an allocation failure leaves a usable retry screen.
+- **Bird** contains a nested `Position` and vertical velocity. The simulation uses a 13-pixel-radius circular hitbox. Each step resolves contact before scoring, including contact at the corners of the pipes.
+- **PipePool** owns a checked allocation of four `PipePair` structs and tracks capacity, count and random-generator state. Each pair holds an x coordinate, gap height coordinate and scoring flag. An off-screen pair moves four spacings forward, receives a new gap and clears its flag. The pool stays the same size throughout a flight.
+- **Phase** selects Ready, Playing, Paused or Game Over. The input layer samples new key presses once per rendered frame. The simulation buffers a flap until the next 1/120-second update and consumes it once. Pause preserves the fractional time left until the next step. The renderer only reads the model.
+
+## Solo contribution
+
+| Member (Git name) | Module ownership | Verification performed on the project |
+|---|---|---|
+| mariusss11 | Flight and state transitions in game.c, pool and hitboxes in pipes.c, input and lifecycle in main.c, screens in view.c, records in record.c, build and tests | Desktop window checks, scripted flight through all levels, collision fixtures, restart stress test and sanitizer run |
+
+This is a solo submission developed with Codex assistance. The test program runs against the same model used by the desktop game. The local issue tracker is in [docs/issues.md](docs/issues.md). View the branch merges and issue references with `git log --graph --oneline --all`.
+
+## Test checklist and observed results
+
+Run from the repository root. The test executable operates on temporary score files and leaves the player's record alone.
+
+```sh
+make test
+make sanitize
+```
+
+| Case | Observed result |
+|---|---|
+| Start, flap, hold and fall | Ready stood still. A single press buffered across two half-steps generated one impulse. With no further press edges, gravity reversed the climb and terminal speed capped at 430. The window accepted Space to launch. |
+| Four collision types | Separate upper pipe, lower pipe, floor and ceiling fixtures all entered Game Over once. Subsequent ticks left the bird frozen. The desktop game displayed Flight Over. |
+| Clearance and scoring | With the back edge of a pipe exactly touching the bird's left edge, the score stayed zero. The next step awarded one point. Later steps awarded no extra point, and the collision fixtures awarded none. |
+| Pool and recycling | 20,000 movement steps preserved four active pairs, 300-pixel spacing and the documented gap bounds. Recycled pairs cleared their scoring flags. |
+| Difficulty and playability | A seeded flight reached 60 points using flap input alone. Every step checked the speed for its score, including all four transitions and 40 points beyond the cap. |
+| Pause, resume and restart | Two paused desktop captures were pixel-identical. Model checks preserved position, velocity, pipes and the fractional timer across pause/resume. 400 restarts returned to Ready with fresh pipes and zeroed flight state. A restart after the 60-point flight restored level 1 and retained the record. |
+| Persistent record | Missing, empty, negative, overflowing and trailing-garbage files loaded as zero. A newly created game loaded the saved 60. A failing replacement cleaned up its temporary file and preserved the previous record. |
+| Memory report | GCC 11, Linux x86-64, AddressSanitizer + UndefinedBehaviorSanitizer, leak detection enabled. All five check groups completed with exit code 0. No leaks, invalid accesses or undefined behavior were reported for the tested model and persistence paths. |
+
+Known limitations: the supported build targets Linux x86-64. Each launch reads the working directory's record, so launch from the same directory to keep it. Simultaneous game instances do not coordinate high-score writes. The sanitizer run covers project-owned simulation and persistence allocations. The desktop window was exercised separately.
+
+## Six-minute solo demonstration
+
+| Time | What to show |
+|---|---|
+| 0:00–1:00 | Launch the game, identify the score and best, press Space once and show the rise and fall. |
+| 1:00–2:00 | Fly through a gap. Pause mid-flight, wait, then resume and show that the pipes continue from the same positions. |
+| 2:00–3:00 | Hit a boundary or pipe. Read the final score, restart to Ready and take off again. Relaunch from the same directory to show the saved record. |
+| 3:00–4:15 | Open game.c and explain why input is sampled once per frame and consumed on a fixed simulation step. Show the collision check before scoring. |
+| 4:15–5:15 | Run the labelled automated checks with `make test`. Explain how the 60-point test flies through normal generated pipes and how the four pool entries recycle. |
+| 5:15–6:00 | Run `make sanitize`, show the restart result, and display the issue tracker and Git branch history. |
